@@ -319,7 +319,7 @@ const ProjectView: React.FC = () => {
           </TabsContent>
 
           <TabsContent value="activity" className="flex-1 overflow-hidden mt-6 relative outline-none">
-            <div className="h-full border rounded-xl overflow-hidden bg-white dark:bg-gray-800 shadow-sm border-border/50">
+            <div className="h-full border rounded-xl overflow-hidden bg-card shadow-sm border-border/50">
               <ActivityLog projectId={project._id} />
             </div>
           </TabsContent>
