@@ -20,6 +20,8 @@ import {
   Info,
   Share2,
   Download,
+  ImagePlus,
+  Loader2,
 } from 'lucide-react';
 import Button from '../components/atoms/Button';
 import Badge from '../components/atoms/Badge';
@@ -121,6 +123,9 @@ const TaskDetail: React.FC = () => {
   const [mentionStartPos, setMentionStartPos] = useState<number | null>(null);
   const commentTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const descriptionTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const attachmentInputRef = useRef<HTMLInputElement | null>(null);
+  const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const [previewAttachmentUrl, setPreviewAttachmentUrl] = useState<string | null>(null);
 
   const [sections, setSections] = useState({
     people: true,
@@ -411,6 +416,30 @@ const TaskDetail: React.FC = () => {
           setter((prev) => prev.replace(placeholder, '[Upload Failed]'));
         }
       }
+    }
+  };
+
+  const handleAttachmentUpload = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !task) return;
+
+    setIsUploadingAttachment(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const { data } = await uploadAPI.uploadFile(formData);
+      const res = await taskAPI.addAttachment(task._id, {
+        filename: file.name,
+        url: data.url,
+        mimeType: file.type,
+        size: file.size,
+      });
+      setTask(res.data.task);
+    } catch (err) {
+      console.error('Attachment upload failed:', err);
+    } finally {
+      setIsUploadingAttachment(false);
     }
   };
 
@@ -751,42 +780,115 @@ const TaskDetail: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <Paperclip className="w-4 h-4 text-primary" />
                     <h3 className="text-sm font-semibold uppercase tracking-wider">Attachments</h3>
+                    <Badge variant="secondary" className="text-[10px]">
+                      {task.attachments?.length || 0}
+                    </Badge>
                   </div>
-                  <Badge variant="secondary" className="text-[10px]">
-                    {task.attachments?.length || 0}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={attachmentInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/gif,image/webp"
+                      onChange={(e) => void handleAttachmentUpload(e)}
+                      className="hidden"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isUploadingAttachment}
+                      onClick={() => attachmentInputRef.current?.click()}
+                      className="h-8 gap-1.5 text-xs"
+                    >
+                      {isUploadingAttachment ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <ImagePlus className="w-3.5 h-3.5" />
+                      )}
+                      {isUploadingAttachment ? 'Uploading...' : 'Upload Image'}
+                    </Button>
+                  </div>
                 </div>
                 {(task.attachments?.length ?? 0) > 0 ? (
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                    {task.attachments?.map((file, i) => (
-                      <div
-                        key={file._id || i}
-                        className="flex items-center gap-3 p-3 bg-muted/10 border border-border rounded-lg group hover:bg-muted/20 transition-all cursor-pointer"
-                      >
-                        <div className="w-10 h-10 rounded bg-background flex items-center justify-center border border-border">
-                          <Paperclip className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    {task.attachments?.map((file, i) => {
+                      const fileUrl = `${API_URL}${file.url}`;
+                      const isImage =
+                        file.mimeType?.startsWith('image/') ||
+                        /\.(png|jpe?g|gif|webp)$/i.test(file.url || file.filename);
+                      return (
+                        <div
+                          key={file._id || i}
+                          className="flex flex-col bg-muted/10 border border-border rounded-xl overflow-hidden group hover:border-primary/40 hover:shadow-sm transition-all"
+                        >
+                          {isImage ? (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewAttachmentUrl(fileUrl)}
+                              className="w-full h-36 bg-muted/20 overflow-hidden focus:outline-none"
+                            >
+                              <img
+                                src={fileUrl}
+                                alt={file.filename}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                              />
+                            </button>
+                          ) : (
+                            <div className="w-full h-24 bg-muted/20 flex items-center justify-center">
+                              <Paperclip className="w-6 h-6 text-muted-foreground group-hover:text-primary transition-colors" />
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between gap-2 p-3 border-t border-border/60 bg-card">
+                            <p className="text-xs font-semibold truncate">{file.filename}</p>
+                            <a
+                              href={fileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] font-medium text-primary hover:underline shrink-0"
+                            >
+                              Open
+                            </a>
+                          </div>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold truncate uppercase tracking-tight">
-                            {file.filename}
-                          </p>
-                          <a
-                            href={`${API_URL}${file.url}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[10px] text-primary hover:underline"
-                          >
-                            Download
-                          </a>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
-                  <div className="py-8 border-2 border-dashed border-border rounded-xl text-center">
-                    <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground/40 italic">
-                      No attachments
+                  <button
+                    type="button"
+                    onClick={() => attachmentInputRef.current?.click()}
+                    disabled={isUploadingAttachment}
+                    className="w-full py-8 border-2 border-dashed border-border rounded-xl text-center hover:border-primary/40 hover:bg-muted/20 transition-all cursor-pointer"
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground italic">
+                      No attachments — click to upload an image
                     </p>
+                  </button>
+                )}
+
+                {previewAttachmentUrl && (
+                  <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+                    onClick={() => setPreviewAttachmentUrl(null)}
+                  >
+                    <div
+                      className="relative max-w-4xl max-h-[90vh] bg-card rounded-2xl overflow-hidden border border-border shadow-2xl"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setPreviewAttachmentUrl(null)}
+                        aria-label="Close preview"
+                        className="absolute top-3 right-3 p-1.5 rounded-full bg-black/60 text-white hover:bg-black/80 transition-colors"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                      <img
+                        src={previewAttachmentUrl}
+                        alt="Attachment preview"
+                        className="max-w-full max-h-[85vh] object-contain"
+                      />
+                    </div>
                   </div>
                 )}
               </div>
