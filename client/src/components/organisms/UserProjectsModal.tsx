@@ -132,7 +132,7 @@ const UserProjectsModal: React.FC<UserProjectsModalProps> = ({ isOpen, onClose, 
                         w-5 h-5 rounded-full border flex items-center justify-center transition-all
                         ${
                           assignedProjectIds.includes(project._id)
-                            ? 'bg-primary border-primary text-white scale-110'
+                            ? 'bg-primary border-primary text-primary-foreground scale-110'
                             : 'bg-background border-border opacity-50'
                         }
                       `}

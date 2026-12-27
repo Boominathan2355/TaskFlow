@@ -187,7 +187,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
               Cancel
             </Button>
-            <Button type="submit" loading={loading} className="bg-primary text-white">
+            <Button type="submit" loading={loading} className="bg-primary text-primary-foreground">
               Create Project
             </Button>
           </div>

@@ -114,15 +114,15 @@ const ActivityLog: React.FC<{ projectId: string }> = ({ projectId }) => {
       default:
         return {
           icon: Activity,
-          color: 'text-slate-600',
-          bg: 'bg-slate-50 dark:bg-slate-900/20',
-          border: 'border-slate-100 dark:border-slate-800',
+          color: 'text-muted-foreground',
+          bg: 'bg-muted/40',
+          border: 'border-border/50',
         };
     }
   };
 
   return (
-    <div className="h-full flex flex-col bg-slate-50/30 dark:bg-transparent">
+    <div className="h-full flex flex-col bg-transparent">
       <div className="p-6 pb-2">
         <h2 className="text-xl font-bold text-foreground">Activity Log</h2>
         <p className="text-sm text-muted-foreground mt-1">Recent activity in this project</p>
@@ -175,7 +175,7 @@ const ActivityLog: React.FC<{ projectId: string }> = ({ projectId }) => {
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                  <p className="text-sm leading-relaxed text-foreground">
                     <span className="font-semibold text-foreground mr-1">{log.user?.name}</span>
                     <span className="text-muted-foreground">
                       {log.description.replace(log.user?.name || '', '').trim()}
@@ -184,7 +184,7 @@ const ActivityLog: React.FC<{ projectId: string }> = ({ projectId }) => {
                 </div>
 
                 <div className="flex-shrink-0 ml-4 text-right">
-                  <p className="text-xs font-medium text-slate-400 whitespace-nowrap">
+                  <p className="text-xs font-medium text-muted-foreground whitespace-nowrap">
                     {format(new Date(log.createdAt), 'MMM d, h:mm a')}
                   </p>
                 </div>
