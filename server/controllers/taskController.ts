@@ -524,6 +524,7 @@ export const updateTask = async (req: Request, res: Response): Promise<void> => 
     }
 
     const updateRecipients = new Set<string>();
+    updateRecipients.add(req.user!._id.toString());
     for (const u of task.assignedTo) {
       const uid = typeof u === 'object' && '_id' in u ? u._id.toString() : String(u);
       if (!newAssignees.includes(uid)) {
@@ -683,7 +684,7 @@ export const addComment = async (req: Request, res: Response): Promise<void> => 
 
     const notifyUsers = Array.from(
       new Set(
-        [...task.assignedTo, task.createdBy, ...(task.watchers || [])]
+        [...task.assignedTo, task.createdBy, ...(task.watchers || []), req.user!._id]
           .filter(Boolean)
           .map((id) => id.toString())
       )
@@ -837,6 +838,7 @@ export const addAttachment = async (req: Request, res: Response): Promise<void> 
     const io = req.app.get('io') as Server | undefined;
 
     const attachmentRecipients = new Set<string>();
+    attachmentRecipients.add(req.user!._id.toString());
     for (const u of task.assignedTo || []) {
       const uid = typeof u === 'object' && '_id' in u ? u._id.toString() : String(u);
       attachmentRecipients.add(uid);
