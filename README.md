@@ -1,151 +1,126 @@
-# Task Flow
+# TaskFlow
 
-A modern, full-stack project management application with a focus on usability and real-time collaboration.
+A full-stack **TypeScript** project management and workflow tracking application with real-time Socket.io collaboration, Docker Compose deployment, and Telegram Bot Server integration.
 
-## 🚀 Features
+## Features
 
-- **Project Dashboard**: View and manage multiple projects.
-- **Task Management**: Create, update, and track tasks within projects.
-- **Drag and Drop**: Reorder tasks easily using `@dnd-kit`.
-- **Rich Text Support**: Write descriptions and notes using Markdown.
-- **Authentication**: Secure user login and registration with JWT.
-- **File Uploads**: Attach files to projects or tasks.
-- **Responsive Design**: Clean and functional UI built with Tailwind CSS.
+- **Project & Kanban Management**: Create projects with custom workflow stages, track progress, and reorder tasks via drag-and-drop (`@dnd-kit`).
+- **Task Details & Collaboration**: Rich Markdown descriptions and comments (with `@mentions`), image paste uploads, priority/type tags, due dates, votes, and watchers.
+- **Real-Time Updates**: Authenticated Socket.io rooms for live board updates, activity logs, and in-app notifications.
+- **Role-Based Access Control**: Global and per-project `Admin`, `Member`, and `Viewer` roles, plus Admin User & Storage management.
+- **Telegram Integration**: Connect user accounts via one-time deep links, receive real-time task notifications in Telegram, and handle interactive Accept/Decline approvals.
+- **Security Hardening**: Helmet HTTP headers, auth rate limiting, `CLIENT_URL`-restricted CORS, constant-time `X-Api-Key` verification for bot webhooks, authenticated file uploads, and path-traversal protection.
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-### Frontend
-- **React 19**: Core UI framework.
-- **Vite**: Fast build tool and dev server.
-- **Tailwind CSS**: Utility-first styling.
-- **Lucide React**: Beautiful icons.
-- **React Router**: Client-side routing.
-- **Axios**: API requests.
+### Frontend (`client/`)
+- **React 19 + TypeScript (strict)**
+- **Vite 7** & **Tailwind CSS**
+- **Socket.io Client**, **Axios**, **React Router 7**, **Lucide React**
+- **ESLint** (TypeScript + React Hooks)
 
-### Backend
-- **Node.js & Express**: Server-side runtime and framework.
-- **MongoDB & Mongoose**: NoSQL database and ORM.
-- **JSON Web Tokens (JWT)**: Secure authentication.
-- **Multer**: Handling multipart/form-data for file uploads.
-- **Bcrypt.js**: Password hashing.
+### Backend (`server/`)
+- **Node.js 20 + Express + TypeScript (strict)**
+- **MongoDB & Mongoose**
+- **Socket.io** (JWT handshake auth)
+- **JWT (`jsonwebtoken`)** & **bcryptjs**
+- **Multer**, **Helmet**, **express-rate-limit**
 
-## 📋 Prerequisites
+## Quick Start with Docker (Recommended)
 
-- **Node.js** (v18 or higher recommended)
-- **MongoDB** (Local instance or MongoDB Atlas)
-
-## ⚙️ Installation
-
-1. **Clone the repository**:
+1. **Copy environment template**:
    ```bash
-   git clone <repository-url>
-   cd Product
+   cp .env.example .env
    ```
+   Update `JWT_SECRET` (and optionally `TELEGRAM_BOT_SERVER_URL` / `TELEGRAM_BACKEND_SECRET`) in `.env`.
 
-2. **Install dependencies**:
-   
-   Root dependencies:
+2. **Start the full stack** (`mongodb`, `server`, and `client` Nginx reverse proxy):
    ```bash
-   npm install
+   docker compose up -d --build
    ```
 
-   Client dependencies:
+3. **Access the app**:
+   - Frontend: `http://localhost:5173`
+   - Backend API / Health: `http://localhost:5000/api/health`
+
+4. **Stop containers**:
    ```bash
-   cd client
-   npm install
-   cd ..
+   docker compose down
    ```
 
-   Server dependencies:
-   ```bash
-   cd server
-   npm install
-   cd ..
-   ```
+## Local Development
 
-3. **Set up Environment Variables**:
-   
-   Create a `.env` file in the `server` directory and add your configurations:
-   ```env
-   PORT=5000
-   MONGODB_URI=your_mongodb_uri
-   JWT_SECRET=your_jwt_secret
-   ```
+### Prerequisites
+- **Node.js** (v20+)
+- **MongoDB** (local or MongoDB Atlas)
 
-## 🏃 Running the Application
-
-You need to start both the server and the client.
-
-### Start Backend
+### 1. Backend (`server/`)
 ```bash
 cd server
+npm install
+```
+Create `server/.env`:
+```env
+PORT=5000
+MONGODB_URI=your_mongodb_uri
+JWT_SECRET=your_jwt_secret
+CLIENT_URL=http://localhost:5173
+TELEGRAM_BOT_SERVER_URL=
+TELEGRAM_BACKEND_SECRET=
+```
+Start the backend in dev mode:
+```bash
 npm run dev
 ```
 
-### Start Frontend
+### 2. Frontend (`client/`)
 ```bash
 cd client
+npm install
 npm run dev
 ```
+The Vite dev server runs on `http://localhost:5173`.
 
-## 📂 Project Structure
+## Verification Commands
+
+- **Backend**:
+  ```bash
+  cd server
+  npm run typecheck
+  npm run build
+  ```
+- **Frontend**:
+  ```bash
+  cd client
+  npm run typecheck
+  npm run lint
+  npm run build
+  ```
+
+## Telegram Bot Server Integration
+
+- **User endpoints (JWT authenticated)**:
+  - `GET /api/telegram/status` — Check connection status
+  - `POST /api/telegram/connect` — Generate 10-minute linking code & Telegram deep link
+  - `DELETE /api/telegram/disconnect` — Unlink Telegram account
+  - `POST /api/telegram/approval` — Send an Accept/Decline approval message
+- **Bot server callbacks (`X-Api-Key` authenticated)**:
+  - `POST /telegram/webhook/register/` — Completes user account linking (`accept` / `decline`)
+  - `POST /telegram/webhook/decision/` — Processes approval button responses (`accept` / `decline`)
+
+## Project Structure
 
 ```text
-Product/
-├── client/          # React frontend (Vite)
-├── server/          # Node.js Express backend
-├── .gitignore       # Git ignore rules
-├── package.json     # Root level dependencies
-└── README.md        # Project documentation
+TaskFlow/
+├── .agents/               # Workspace agent rules & taskflow-ops skill
+├── client/                # React + TypeScript + Vite frontend (+ Dockerfile & nginx.conf)
+├── server/                # Express + TypeScript + Mongoose backend (+ Dockerfile)
+├── docker-compose.yml     # MongoDB + Server + Client orchestration
+├── .env.example           # Environment variable template
+├── package.json           # Root Docker helper scripts
+└── README.md
 ```
 
-## 🚀 Deployment
-
-### Environment Variables
-
-The application uses environment variables to configure the API URL for different environments:
-
-#### Development
-- Uses `.env.development` with `VITE_API_URL=http://localhost:5000`
-- Automatically loaded when running `npm run dev`
-
-#### Production
-- Uses `.env.production` with `VITE_API_URL=` (empty for same-domain deployment)
-- Automatically loaded when running `npm run build`
-
-#### Local Overrides
-Create a `.env.local` file in the `client` directory for local-specific overrides (this file is gitignored).
-
-### Deploying to Vercel
-
-1. **Push your code to GitHub**
-
-2. **Import project in Vercel**:
-   - Connect your GitHub repository
-   - Vercel will automatically detect the configuration from `vercel.json`
-
-3. **Configure Backend Environment Variables** in Vercel dashboard:
-   - `MONGODB_URI`: Your MongoDB connection string
-   - `JWT_SECRET`: Your JWT secret key
-   - `CLIENT_URL`: Your production frontend URL
-
-4. **Deploy**:
-   - Vercel will build both frontend and backend
-   - Frontend will be served from `/`
-   - Backend API will be available at `/api/*`
-
-### Production Build (Local Testing)
-
-To test the production build locally:
-
-```bash
-cd client
-npm run build
-npm run preview
-```
-
-This will build the app with production settings and serve it locally to verify the configuration.
-
-## ⚖️ License
+## License
 
 This project is licensed under the [ISC License](LICENSE).
