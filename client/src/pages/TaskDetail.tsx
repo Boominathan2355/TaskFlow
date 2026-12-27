@@ -126,6 +126,9 @@ const TaskDetail: React.FC = () => {
   const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const [previewAttachmentUrl, setPreviewAttachmentUrl] = useState<string | null>(null);
+  const [imageUrlInput, setImageUrlInput] = useState('');
+  const [isAddingImageUrl, setIsAddingImageUrl] = useState(false);
+  const [attachmentUrlError, setAttachmentUrlError] = useState('');
 
   const [sections, setSections] = useState({
     people: true,
@@ -440,6 +443,48 @@ const TaskDetail: React.FC = () => {
       console.error('Attachment upload failed:', err);
     } finally {
       setIsUploadingAttachment(false);
+    }
+  };
+
+  const resolveAttachmentUrl = (url: string): string =>
+    /^https?:\/\//i.test(url) ? url : `${API_URL}${url}`;
+
+  const handleAddImageUrl = async (e: React.FormEvent): Promise<void> => {
+    e.preventDefault();
+    if (!task) return;
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed) return;
+
+    if (!/^https?:\/\/.+/i.test(trimmed)) {
+      setAttachmentUrlError('Please enter a valid http:// or https:// image URL.');
+      return;
+    }
+
+    setAttachmentUrlError('');
+    setIsAddingImageUrl(true);
+    try {
+      let filename = 'image';
+      try {
+        const parsed = new URL(trimmed);
+        const lastSegment = parsed.pathname.split('/').filter(Boolean).pop();
+        if (lastSegment) filename = decodeURIComponent(lastSegment);
+      } catch {
+        // fallback to 'image'
+      }
+
+      const res = await taskAPI.addAttachment(task._id, {
+        filename,
+        url: trimmed,
+        mimeType: 'image/*',
+        size: 0,
+      });
+      setTask(res.data.task);
+      setImageUrlInput('');
+    } catch (err) {
+      console.error('Add image URL failed:', err);
+      setAttachmentUrlError('Failed to add image URL.');
+    } finally {
+      setIsAddingImageUrl(false);
     }
   };
 
@@ -809,13 +854,45 @@ const TaskDetail: React.FC = () => {
                     </Button>
                   </div>
                 </div>
+
+                <form
+                  onSubmit={(e) => void handleAddImageUrl(e)}
+                  className="flex flex-col sm:flex-row gap-2 mb-4"
+                >
+                  <Input
+                    type="url"
+                    value={imageUrlInput}
+                    onChange={(e) => {
+                      setImageUrlInput(e.target.value);
+                      if (attachmentUrlError) setAttachmentUrlError('');
+                    }}
+                    placeholder="Paste image URL (https://...)"
+                    error={attachmentUrlError}
+                    className="h-9 bg-background text-xs"
+                  />
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    size="sm"
+                    disabled={isAddingImageUrl || !imageUrlInput.trim()}
+                    className="h-9 px-4 shrink-0 gap-1.5 text-xs"
+                  >
+                    {isAddingImageUrl ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <ImagePlus className="w-3.5 h-3.5" />
+                    )}
+                    Add URL
+                  </Button>
+                </form>
+
                 {(task.attachments?.length ?? 0) > 0 ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                     {task.attachments?.map((file, i) => {
-                      const fileUrl = `${API_URL}${file.url}`;
+                      const fileUrl = resolveAttachmentUrl(file.url);
                       const isImage =
                         file.mimeType?.startsWith('image/') ||
-                        /\.(png|jpe?g|gif|webp)$/i.test(file.url || file.filename);
+                        /\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(file.url || file.filename);
                       return (
                         <div
                           key={file._id || i}
