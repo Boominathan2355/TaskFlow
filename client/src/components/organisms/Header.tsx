@@ -75,7 +75,7 @@ const Header: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+    <header className="sticky top-0 z-50 border-b border-border bg-card/95 backdrop-blur-md shadow-sm">
       <div className="w-full px-6 h-16 flex items-center justify-between">
         <div className="flex items-center gap-8 flex-1">
           <NavLink to="/" className="flex items-center gap-3 shrink-0">
