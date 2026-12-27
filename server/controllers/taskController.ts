@@ -42,7 +42,8 @@ const createNotification = async (
   title: string,
   message: string,
   relatedTask: string,
-  relatedProject: mongoose.Types.ObjectId | string
+  relatedProject: mongoose.Types.ObjectId | string,
+  commentText?: string
 ): Promise<void> => {
   try {
     const notification = await Notification.create({
@@ -59,9 +60,13 @@ const createNotification = async (
     }
 
     if (isTelegramConfigured()) {
-      void User.findById(recipient)
-        .select('telegramChatId')
-        .then(async (recipientUser) => {
+      void Promise.all([
+        User.findById(recipient).select('telegramChatId'),
+        Task.findById(relatedTask)
+          .populate('project', 'title')
+          .populate('assignedTo', 'name'),
+      ])
+        .then(async ([recipientUser, fullTask]) => {
           if (!recipientUser?.telegramChatId) return;
           const clientUrl = (process.env.CLIENT_URL || '').split(',')[0].trim().replace(/\/+$/, '');
           const taskUrl = `${clientUrl}/projects/${relatedProject.toString()}/tasks/${relatedTask}`;
@@ -69,9 +74,52 @@ const createNotification = async (
             ? [{ text: 'View Task', url: taskUrl }]
             : undefined;
 
+          const lines: string[] = [
+            `<b>${escapeTelegramHtml(title)}</b>`,
+            escapeTelegramHtml(message),
+          ];
+
+          if (fullTask) {
+            const projTitle =
+              typeof fullTask.project === 'object' && fullTask.project && 'title' in fullTask.project
+                ? String((fullTask.project as { title?: string }).title || '')
+                : '';
+            const assignees = Array.isArray(fullTask.assignedTo)
+              ? fullTask.assignedTo
+                  .map((u) => (typeof u === 'object' && u && 'name' in u ? String((u as { name?: string }).name || '') : ''))
+                  .filter(Boolean)
+                  .join(', ')
+              : '';
+
+            lines.push('');
+            lines.push(`<b>Ticket:</b> <code>${escapeTelegramHtml(fullTask._id)}</code>`);
+            if (projTitle) lines.push(`<b>Project:</b> ${escapeTelegramHtml(projTitle)}`);
+            lines.push(`<b>Title:</b> ${escapeTelegramHtml(fullTask.title)}`);
+            lines.push(
+              `<b>Status:</b> ${escapeTelegramHtml(fullTask.stage)} | <b>Priority:</b> ${escapeTelegramHtml(fullTask.priority)} | <b>Type:</b> ${escapeTelegramHtml(fullTask.type)}`
+            );
+            if (assignees) lines.push(`<b>Assignees:</b> ${escapeTelegramHtml(assignees)}`);
+            if (fullTask.dueDate) {
+              lines.push(`<b>Due Date:</b> ${new Date(fullTask.dueDate).toISOString().split('T')[0]}`);
+            }
+            if (fullTask.description) {
+              const desc =
+                fullTask.description.length > 800
+                  ? `${fullTask.description.slice(0, 800)}...`
+                  : fullTask.description;
+              lines.push(`\n<b>Description:</b>\n${escapeTelegramHtml(desc)}`);
+            }
+          }
+
+          if (commentText) {
+            const snippet =
+              commentText.length > 800 ? `${commentText.slice(0, 800)}...` : commentText;
+            lines.push(`\n<b>Comment:</b>\n${escapeTelegramHtml(snippet)}`);
+          }
+
           await sendTelegramNotifications({
             chat_ids: [recipientUser.telegramChatId],
-            message: `<b>${escapeTelegramHtml(title)}</b>\n${escapeTelegramHtml(message)}`,
+            message: lines.join('\n').slice(0, 4096),
             buttons,
           });
         })
@@ -521,7 +569,8 @@ export const addComment = async (req: Request, res: Response): Promise<void> => 
         'New Comment',
         `${req.user!.name} commented on "${task.title}"`,
         task._id,
-        task.project
+        task.project,
+        text
       );
     }
 
@@ -549,7 +598,8 @@ export const addComment = async (req: Request, res: Response): Promise<void> => 
             'You were mentioned',
             `${req.user!.name} mentioned you in a comment on "${task.title}"`,
             task._id,
-            task.project
+            task.project,
+            text
           );
         }
       }
