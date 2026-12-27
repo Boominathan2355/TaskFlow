@@ -50,6 +50,53 @@ const getAppBaseUrl = (): string => {
   return publicOrigin || origins[0] || '';
 };
 
+const collectTelegramImageUrls = (
+  fullTask: { description?: string; attachments?: Array<{ url?: string; filename?: string; mimeType?: string }> } | null,
+  appBaseUrl: string,
+  commentText?: string
+): string[] => {
+  const urls: string[] = [];
+  const seen = new Set<string>();
+
+  const addCandidate = (rawUrl: string): void => {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return;
+    const resolved = trimmed.startsWith('/') && appBaseUrl.startsWith('https://')
+      ? `${appBaseUrl}${trimmed}`
+      : trimmed;
+    if (!resolved.startsWith('https://')) return;
+    if (seen.has(resolved)) return;
+    seen.add(resolved);
+    urls.push(resolved);
+  };
+
+  const extractMarkdownImages = (text?: string): void => {
+    if (!text) return;
+    const regex = /!\[[^\]]*\]\(([^)\s]+)\)/g;
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(text)) !== null) {
+      addCandidate(match[1]);
+    }
+  };
+
+  extractMarkdownImages(commentText);
+
+  if (fullTask?.attachments) {
+    for (const att of fullTask.attachments) {
+      const isImage =
+        att.mimeType?.startsWith('image/') ||
+        /\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(att.url || att.filename || '');
+      if (isImage && att.url) {
+        addCandidate(att.url);
+      }
+    }
+  }
+
+  extractMarkdownImages(fullTask?.description);
+
+  return urls.slice(0, 10);
+};
+
 const getTaskQuery = (id: string): { _id: string } => ({ _id: id.toUpperCase() });
 
 const createNotification = async (
@@ -147,10 +194,14 @@ const createNotification = async (
             lines.push(`\n<b>Comment:</b>\n${escapeTelegramHtml(snippet)}`);
           }
 
+          const imageUrls = collectTelegramImageUrls(fullTask, appBaseUrl, commentText);
+
           await sendTelegramNotifications({
             chat_ids: [recipientUser.telegramChatId],
             message: lines.join('\n').slice(0, 4096),
             buttons,
+            ...(imageUrls.length === 1 ? { image_url: imageUrls[0] } : {}),
+            ...(imageUrls.length >= 2 ? { image_urls: imageUrls } : {}),
           });
         })
         .catch((err) => {
