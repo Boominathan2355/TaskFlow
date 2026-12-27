@@ -422,18 +422,20 @@ const TaskDetail: React.FC = () => {
     }
   };
 
-  const handleAttachmentUpload = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || !task) return;
-
+  const uploadAttachmentFile = async (file: File): Promise<void> => {
+    if (!task) return;
+    setAttachmentUrlError('');
     setIsUploadingAttachment(true);
     try {
       const formData = new FormData();
       formData.append('file', file);
       const { data } = await uploadAPI.uploadFile(formData);
+      const filename =
+        file.name && file.name !== 'image.png'
+          ? file.name
+          : `screenshot-${Date.now()}.${file.type.split('/')[1] || 'png'}`;
       const res = await taskAPI.addAttachment(task._id, {
-        filename: file.name,
+        filename,
         url: data.url,
         mimeType: file.type,
         size: file.size,
@@ -441,8 +443,32 @@ const TaskDetail: React.FC = () => {
       setTask(res.data.task);
     } catch (err) {
       console.error('Attachment upload failed:', err);
+      setAttachmentUrlError('Failed to upload image.');
     } finally {
       setIsUploadingAttachment(false);
+    }
+  };
+
+  const handleAttachmentUpload = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await uploadAttachmentFile(file);
+  };
+
+  const handleAttachmentPaste = (e: React.ClipboardEvent): void => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith('image/')) {
+        e.preventDefault();
+        const file = items[i].getAsFile();
+        if (file) {
+          void uploadAttachmentFile(file);
+        }
+        return;
+      }
     }
   };
 
@@ -820,7 +846,10 @@ const TaskDetail: React.FC = () => {
                 </div>
               )}
 
-              <div className="mt-8 pt-8 border-t border-border/50">
+              <div
+                className="mt-8 pt-8 border-t border-border/50"
+                onPaste={handleAttachmentPaste}
+              >
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
                     <Paperclip className="w-4 h-4 text-primary" />
@@ -866,7 +895,7 @@ const TaskDetail: React.FC = () => {
                       setImageUrlInput(e.target.value);
                       if (attachmentUrlError) setAttachmentUrlError('');
                     }}
-                    placeholder="Paste image URL (https://...)"
+                    placeholder="Paste image URL (https://...) or Ctrl+V screenshot"
                     error={attachmentUrlError}
                     className="h-9 bg-background text-xs"
                   />
