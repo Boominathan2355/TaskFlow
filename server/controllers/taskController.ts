@@ -33,6 +33,23 @@ const isProjectViewer = (project: IProject | null, user: IUser): boolean => {
   return user.role === 'Viewer' || getProjectMemberRole(project, user._id) === 'Viewer';
 };
 
+const getAppBaseUrl = (): string => {
+  const explicit = (
+    process.env.PUBLIC_APP_URL ||
+    process.env.APP_URL ||
+    process.env.RENDER_EXTERNAL_URL ||
+    ''
+  ).trim();
+  if (explicit) return explicit.replace(/\/+$/, '');
+
+  const origins = (process.env.CLIENT_URL || '')
+    .split(',')
+    .map((u) => u.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  const publicOrigin = origins.find((u) => !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(u));
+  return publicOrigin || origins[0] || '';
+};
+
 const getTaskQuery = (id: string): { _id: string } => ({ _id: id.toUpperCase() });
 
 const createNotification = async (
@@ -68,9 +85,9 @@ const createNotification = async (
       ])
         .then(async ([recipientUser, fullTask]) => {
           if (!recipientUser?.telegramChatId) return;
-          const clientUrl = (process.env.CLIENT_URL || '').split(',')[0].trim().replace(/\/+$/, '');
-          const taskUrl = `${clientUrl}/projects/${relatedProject.toString()}/tasks/${relatedTask}`;
-          const buttons = clientUrl.startsWith('https://')
+          const appBaseUrl = getAppBaseUrl();
+          const taskUrl = `${appBaseUrl}/projects/${relatedProject.toString()}/tasks/${relatedTask}`;
+          const buttons = appBaseUrl.startsWith('https://')
             ? [{ text: 'View Task', url: taskUrl }]
             : undefined;
 
@@ -102,7 +119,7 @@ const createNotification = async (
             const safeTaskHref = escapeTelegramHtml(taskUrl).replace(/"/g, '&quot;');
             lines.push('');
             lines.push(
-              clientUrl
+              appBaseUrl
                 ? `<b>Ticket:</b> <a href="${safeTaskHref}">${escapeTelegramHtml(fullTask._id)}</a>`
                 : `<b>Ticket:</b> ${escapeTelegramHtml(fullTask._id)}`
             );
