@@ -196,13 +196,21 @@ const createNotification = async (
 
           const imageUrls = collectTelegramImageUrls(fullTask, appBaseUrl, commentText);
 
-          await sendTelegramNotifications({
+          const sendResult = await sendTelegramNotifications({
             chat_ids: [recipientUser.telegramChatId],
             message: lines.join('\n').slice(0, 4096),
             buttons,
             ...(imageUrls.length === 1 ? { image_url: imageUrls[0] } : {}),
             ...(imageUrls.length >= 2 ? { image_urls: imageUrls } : {}),
           });
+
+          if (sendResult.sent === 0 && sendResult.failed.length > 0 && imageUrls.length > 0) {
+            await sendTelegramNotifications({
+              chat_ids: [recipientUser.telegramChatId],
+              message: lines.join('\n').slice(0, 4096),
+              buttons,
+            });
+          }
         })
         .catch((err) => {
           console.error('Telegram notification dispatch failed:', err instanceof Error ? err.message : 'unknown');
