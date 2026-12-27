@@ -6,6 +6,7 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --background: 214 32% 94%;
     --foreground: 222.2 47.4% 11.2%;
 
@@ -80,6 +81,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --background: 225 43% 10.6%;
     --foreground: 210 40% 98%;
 
@@ -188,5 +190,9 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+  }
+
+  select option {
+    @apply bg-card text-card-foreground;
   }
 }
