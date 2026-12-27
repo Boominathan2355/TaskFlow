@@ -526,7 +526,7 @@ export const updateTask = async (req: Request, res: Response): Promise<void> => 
     const updateRecipients = new Set<string>();
     for (const u of task.assignedTo) {
       const uid = typeof u === 'object' && '_id' in u ? u._id.toString() : String(u);
-      if (uid !== req.user!._id.toString() && !newAssignees.includes(uid)) {
+      if (!newAssignees.includes(uid)) {
         updateRecipients.add(uid);
       }
     }
@@ -534,13 +534,13 @@ export const updateTask = async (req: Request, res: Response): Promise<void> => 
       typeof task.createdBy === 'object' && '_id' in task.createdBy
         ? task.createdBy._id.toString()
         : String(task.createdBy);
-    if (creatorId !== req.user!._id.toString() && !newAssignees.includes(creatorId)) {
+    if (creatorId && !newAssignees.includes(creatorId)) {
       updateRecipients.add(creatorId);
     }
     if (Array.isArray(task.watchers)) {
       for (const w of task.watchers) {
         const wid = typeof w === 'object' && '_id' in w ? w._id.toString() : String(w);
-        if (wid !== req.user!._id.toString() && !newAssignees.includes(wid)) {
+        if (!newAssignees.includes(wid)) {
           updateRecipients.add(wid);
         }
       }
@@ -681,8 +681,12 @@ export const addComment = async (req: Request, res: Response): Promise<void> => 
       `${req.user!.name} commented on "${task.title}"`
     );
 
-    const notifyUsers = [...task.assignedTo, task.createdBy].filter(
-      (userId) => userId.toString() !== req.user!._id.toString()
+    const notifyUsers = Array.from(
+      new Set(
+        [...task.assignedTo, task.createdBy, ...(task.watchers || [])]
+          .filter(Boolean)
+          .map((id) => id.toString())
+      )
     );
 
     for (const userId of notifyUsers) {
@@ -835,22 +839,18 @@ export const addAttachment = async (req: Request, res: Response): Promise<void> 
     const attachmentRecipients = new Set<string>();
     for (const u of task.assignedTo || []) {
       const uid = typeof u === 'object' && '_id' in u ? u._id.toString() : String(u);
-      if (uid !== req.user!._id.toString()) {
-        attachmentRecipients.add(uid);
-      }
+      attachmentRecipients.add(uid);
     }
     const taskCreatorId =
       typeof task.createdBy === 'object' && '_id' in task.createdBy
         ? task.createdBy._id.toString()
         : String(task.createdBy);
-    if (taskCreatorId && taskCreatorId !== req.user!._id.toString()) {
+    if (taskCreatorId) {
       attachmentRecipients.add(taskCreatorId);
     }
     for (const w of task.watchers || []) {
       const wid = typeof w === 'object' && '_id' in w ? w._id.toString() : String(w);
-      if (wid !== req.user!._id.toString()) {
-        attachmentRecipients.add(wid);
-      }
+      attachmentRecipients.add(wid);
     }
     for (const recipientId of attachmentRecipients) {
       await createNotification(
