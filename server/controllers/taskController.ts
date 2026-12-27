@@ -537,6 +537,14 @@ export const updateTask = async (req: Request, res: Response): Promise<void> => 
     if (creatorId !== req.user!._id.toString() && !newAssignees.includes(creatorId)) {
       updateRecipients.add(creatorId);
     }
+    if (Array.isArray(task.watchers)) {
+      for (const w of task.watchers) {
+        const wid = typeof w === 'object' && '_id' in w ? w._id.toString() : String(w);
+        if (wid !== req.user!._id.toString() && !newAssignees.includes(wid)) {
+          updateRecipients.add(wid);
+        }
+      }
+    }
 
     const updateSummary =
       stage && stage !== oldStage
@@ -823,6 +831,39 @@ export const addAttachment = async (req: Request, res: Response): Promise<void> 
     await task.populate('comments.author', 'name email avatar');
 
     const io = req.app.get('io') as Server | undefined;
+
+    const attachmentRecipients = new Set<string>();
+    for (const u of task.assignedTo || []) {
+      const uid = typeof u === 'object' && '_id' in u ? u._id.toString() : String(u);
+      if (uid !== req.user!._id.toString()) {
+        attachmentRecipients.add(uid);
+      }
+    }
+    const taskCreatorId =
+      typeof task.createdBy === 'object' && '_id' in task.createdBy
+        ? task.createdBy._id.toString()
+        : String(task.createdBy);
+    if (taskCreatorId && taskCreatorId !== req.user!._id.toString()) {
+      attachmentRecipients.add(taskCreatorId);
+    }
+    for (const w of task.watchers || []) {
+      const wid = typeof w === 'object' && '_id' in w ? w._id.toString() : String(w);
+      if (wid !== req.user!._id.toString()) {
+        attachmentRecipients.add(wid);
+      }
+    }
+    for (const recipientId of attachmentRecipients) {
+      await createNotification(
+        io,
+        recipientId,
+        'task_updated',
+        'Attachment Added',
+        `${req.user!.name} added "${filename}" to "${task.title}"`,
+        task._id,
+        task.project
+      );
+    }
+
     io?.to(task.project.toString()).emit('task_updated', { task, projectId: task.project });
 
     res.json({
