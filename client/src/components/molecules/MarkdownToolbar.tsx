@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   Bold,
   Italic,
@@ -8,7 +8,11 @@ import {
   Quote,
   Code,
   Type,
+  ImagePlus,
+  Loader2,
 } from 'lucide-react';
+import { uploadAPI } from '../../services';
+import { config as appConfig } from '../../config';
 
 export interface MarkdownToolbarProps {
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
@@ -32,6 +36,11 @@ const MarkdownToolbar: React.FC<MarkdownToolbarProps> = ({
   value,
   onChange,
 }) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const latestValueRef = useRef(value);
+  latestValueRef.current = value;
+  const [isUploading, setIsUploading] = useState(false);
+
   const insertMarkdown = useCallback(
     (before: string, after = '') => {
       const textarea = textareaRef.current;
@@ -54,6 +63,33 @@ const MarkdownToolbar: React.FC<MarkdownToolbarProps> = ({
     [textareaRef, value, onChange]
   );
 
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const textarea = textareaRef.current;
+    const start = textarea ? textarea.selectionStart : value.length;
+    const end = textarea ? textarea.selectionEnd : value.length;
+    const placeholder = `![Uploading ${file.name}...]()`;
+
+    onChange(value.substring(0, start) + placeholder + value.substring(end));
+    setIsUploading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const { data } = await uploadAPI.uploadFile(formData);
+      const imageUrl = `${appConfig.API_URL}${data.url}`;
+      onChange(latestValueRef.current.replace(placeholder, `![${file.name}](${imageUrl})`));
+    } catch (err) {
+      console.error('Image upload failed:', err);
+      onChange(latestValueRef.current.replace(placeholder, '[Upload Failed]'));
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   return (
     <div className="flex items-center gap-0.5 p-1 border-b border-border bg-muted/30">
       {TOOLBAR_ITEMS.map((item) => {
@@ -70,6 +106,22 @@ const MarkdownToolbar: React.FC<MarkdownToolbarProps> = ({
           </button>
         );
       })}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/gif,image/webp"
+        onChange={(e) => void handleImageSelect(e)}
+        className="hidden"
+      />
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        disabled={isUploading}
+        title="Upload Image"
+        className="p-1.5 rounded hover:bg-background hover:shadow-sm text-muted-foreground hover:text-foreground transition-all disabled:opacity-50"
+      >
+        {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
+      </button>
     </div>
   );
 };

@@ -7,7 +7,7 @@ const stat = promisify(fs.stat);
 const readdir = promisify(fs.readdir);
 const unlink = promisify(fs.unlink);
 
-const UPLOADS_DIR = path.resolve(__dirname, '..', 'uploads');
+const UPLOADS_DIR = path.resolve(process.cwd(), 'uploads');
 
 function getMimetype(filename: string): string {
   const ext = path.extname(filename).toLowerCase();
