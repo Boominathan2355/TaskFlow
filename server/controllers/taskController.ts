@@ -91,16 +91,29 @@ const createNotification = async (
                   .join(', ')
               : '';
 
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const formatDueDate = (d: Date): string => {
+              const dt = new Date(d);
+              const day = String(dt.getUTCDate()).padStart(2, '0');
+              const mon = months[dt.getUTCMonth()];
+              return `${day}-${mon}-${dt.getUTCFullYear()}`;
+            };
+
+            const safeTaskHref = escapeTelegramHtml(taskUrl).replace(/"/g, '&quot;');
             lines.push('');
-            lines.push(`<b>Ticket:</b> <code>${escapeTelegramHtml(fullTask._id)}</code>`);
+            lines.push(
+              clientUrl
+                ? `<b>Ticket:</b> <a href="${safeTaskHref}">${escapeTelegramHtml(fullTask._id)}</a>`
+                : `<b>Ticket:</b> ${escapeTelegramHtml(fullTask._id)}`
+            );
             if (projTitle) lines.push(`<b>Project:</b> ${escapeTelegramHtml(projTitle)}`);
             lines.push(`<b>Title:</b> ${escapeTelegramHtml(fullTask.title)}`);
-            lines.push(
-              `<b>Status:</b> ${escapeTelegramHtml(fullTask.stage)} | <b>Priority:</b> ${escapeTelegramHtml(fullTask.priority)} | <b>Type:</b> ${escapeTelegramHtml(fullTask.type)}`
-            );
-            if (assignees) lines.push(`<b>Assignees:</b> ${escapeTelegramHtml(assignees)}`);
+            lines.push(`<b>Status:</b> ${escapeTelegramHtml(fullTask.stage)}`);
+            lines.push(`<b>Priority:</b> ${escapeTelegramHtml(fullTask.priority)}`);
+            lines.push(`<b>Type:</b> ${escapeTelegramHtml(fullTask.type)}`);
+            if (assignees) lines.push(`<b>Assignee:</b> ${escapeTelegramHtml(assignees)}`);
             if (fullTask.dueDate) {
-              lines.push(`<b>Due Date:</b> ${new Date(fullTask.dueDate).toISOString().split('T')[0]}`);
+              lines.push(`<b>Due Date:</b> ${formatDueDate(fullTask.dueDate)}`);
             }
             if (fullTask.description) {
               const desc =
@@ -409,8 +422,11 @@ export const updateTask = async (req: Request, res: Response): Promise<void> => 
       );
     }
 
-    if (assignedTo) {
-      const newAssignees = assignedTo.filter((uid) => !oldAssignees.includes(uid));
+    const newAssignees = assignedTo
+      ? assignedTo.filter((uid) => !oldAssignees.includes(uid))
+      : [];
+
+    if (newAssignees.length > 0) {
       for (const userId of newAssignees) {
         const assignedUser = await User.findById(userId);
         if (assignedUser) {
@@ -437,6 +453,38 @@ export const updateTask = async (req: Request, res: Response): Promise<void> => 
           }
         }
       }
+    }
+
+    const updateRecipients = new Set<string>();
+    for (const u of task.assignedTo) {
+      const uid = typeof u === 'object' && '_id' in u ? u._id.toString() : String(u);
+      if (uid !== req.user!._id.toString() && !newAssignees.includes(uid)) {
+        updateRecipients.add(uid);
+      }
+    }
+    const creatorId =
+      typeof task.createdBy === 'object' && '_id' in task.createdBy
+        ? task.createdBy._id.toString()
+        : String(task.createdBy);
+    if (creatorId !== req.user!._id.toString() && !newAssignees.includes(creatorId)) {
+      updateRecipients.add(creatorId);
+    }
+
+    const updateSummary =
+      stage && stage !== oldStage
+        ? `${req.user!.name} moved "${task.title}" from ${oldStage} to ${stage}`
+        : `${req.user!.name} updated "${task.title}"`;
+
+    for (const recipientId of updateRecipients) {
+      await createNotification(
+        io,
+        recipientId,
+        'task_updated',
+        'Task Updated',
+        updateSummary,
+        task._id,
+        task.project._id
+      );
     }
 
     io?.to(task.project._id.toString()).emit('task_updated', {

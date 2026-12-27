@@ -7,6 +7,8 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import path from 'path';
+import fs from 'fs';
 import connectDB from './config/database';
 
 import authRoutes from './routes/auth';
@@ -154,21 +156,40 @@ app.get('/api/health', (_req: Request, res: Response) => {
   });
 });
 
-app.get('/', (_req: Request, res: Response) => {
-  res.json({
-    message: 'Project Management & Workflow Tracking API',
-    version: '1.0.0',
-    endpoints: {
-      auth: '/api/auth',
-      users: '/api/users',
-      projects: '/api/projects',
-      tasks: '/api/tasks',
-      notifications: '/api/notifications',
-      activity: '/api/activity',
-      health: '/api/health',
-    },
+if (process.env.SERVE_CLIENT === 'true') {
+  const clientDist = path.resolve(__dirname, '..', 'client', 'dist');
+  if (fs.existsSync(clientDist)) {
+    app.use(express.static(clientDist));
+    app.get('*', (req: Request, res: Response, next: NextFunction) => {
+      if (
+        req.path.startsWith('/api') ||
+        req.path.startsWith('/uploads') ||
+        req.path.startsWith('/telegram/webhook') ||
+        req.path.startsWith('/socket.io')
+      ) {
+        next();
+        return;
+      }
+      res.sendFile(path.join(clientDist, 'index.html'));
+    });
+  }
+} else {
+  app.get('/', (_req: Request, res: Response) => {
+    res.json({
+      message: 'Project Management & Workflow Tracking API',
+      version: '1.0.0',
+      endpoints: {
+        auth: '/api/auth',
+        users: '/api/users',
+        projects: '/api/projects',
+        tasks: '/api/tasks',
+        notifications: '/api/notifications',
+        activity: '/api/activity',
+        health: '/api/health',
+      },
+    });
   });
-});
+}
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: 'Route not found' });
