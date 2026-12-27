@@ -157,8 +157,12 @@ app.get('/api/health', (_req: Request, res: Response) => {
 });
 
 if (process.env.SERVE_CLIENT === 'true') {
-  const clientDist = path.resolve(__dirname, '..', 'client', 'dist');
-  if (fs.existsSync(clientDist)) {
+  const clientDistCandidates = [
+    path.resolve(__dirname, '..', '..', 'client', 'dist'),
+    path.resolve(__dirname, '..', 'client', 'dist'),
+  ];
+  const clientDist = clientDistCandidates.find((dir) => fs.existsSync(dir));
+  if (clientDist) {
     app.use(express.static(clientDist));
     app.get('*', (req: Request, res: Response, next: NextFunction) => {
       if (
@@ -172,6 +176,8 @@ if (process.env.SERVE_CLIENT === 'true') {
       }
       res.sendFile(path.join(clientDist, 'index.html'));
     });
+  } else {
+    console.warn('SERVE_CLIENT=true but client/dist was not found in:', clientDistCandidates);
   }
 } else {
   app.get('/', (_req: Request, res: Response) => {
